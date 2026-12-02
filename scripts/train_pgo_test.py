@@ -165,9 +165,7 @@ def test_main_round_trips_every_config_through_json_too(
     monkeypatch.setattr(wire, "json_loads", differs)
     with pytest.raises(SystemExit, match="does not round-trip"):
         train_pgo.main()
-    assert texts == [
-        f'{{"py/object": "{Leaf.__module__}.Leaf", "width": 0}}',
-    ]
+    assert texts == [f'{{"py/object": "{Leaf.__module__}.Leaf", "width": 0}}']
 
 
 if __name__ == "__main__":

@@ -291,11 +291,7 @@ def json_loads(
     if target is ABSENT:
         return tree
     return from_plain(
-        tree,
-        target,
-        hooks=hooks,
-        allow_imports=allow_imports,
-        strict=strict,
+        tree, target, hooks=hooks, allow_imports=allow_imports, strict=strict
     )
 ```
 

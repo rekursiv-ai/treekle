@@ -9,10 +9,7 @@ from __future__ import annotations
 from typing import ClassVar, Self, override
 
 
-__all__ = [
-    "ABSENT",
-    "Absent",
-]
+__all__ = ["ABSENT", "Absent"]
 
 
 class Absent:

@@ -190,11 +190,7 @@ def test_a_weakref_slot_matches_python(sort: bool) -> None:
 
 @pytest.mark.parametrize(
     "namespace",
-    [
-        {"__slots__": ("x", "y")},
-        {"__slots__": ["x"]},
-        {"extra": 1},
-    ],
+    [{"__slots__": ("x", "y")}, {"__slots__": ["x"]}, {"extra": 1}],
     ids=["slots tuple too long", "slots not a tuple", "entry after the slots"],
 )
 def test_a_slot_layout_that_differs_from_type_s_matches_python(

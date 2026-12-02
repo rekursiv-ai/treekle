@@ -488,18 +488,12 @@ class TestClasses:
         )
 
     def test_look_alike_union_members_read_by_name(self) -> None:
-        rows = [
-            {"py/object": "heard", "text": "a"},
-            {"py/object": "said", "text": "b"},
-        ]
+        rows = [{"py/object": "heard", "text": "a"}, {"py/object": "said", "text": "b"}]
         assert from_plain(
             rows,
             list[_FirstLookAlike | _SecondLookAlike],
             classes=self.classes,
-        ) == [
-            _SecondLookAlike(text="a"),
-            _FirstLookAlike(text="b"),
-        ]
+        ) == [_SecondLookAlike(text="a"), _FirstLookAlike(text="b")]
 
     def test_a_name_outside_classes_does_not_read(self) -> None:
         with pytest.raises(ReadError, match="'other' is not in classes"):
@@ -549,9 +543,7 @@ class TestClasses:
             heard,
             _FirstLookAlike | _SecondLookAlike,
             classes=self.classes,
-        ) == _SecondLookAlike(
-            text="hi",
-        )
+        ) == _SecondLookAlike(text="hi")
 
 
 class TestTypedDecode:
@@ -660,10 +652,7 @@ class TestTypedDecode:
 
     @pytest.mark.parametrize(
         "data",
-        [
-            {"py/dict": {"a": 1}},
-            [{"a": 1}, {"py/ref": [0]}],
-        ],
+        [{"py/dict": {"a": 1}}, [{"a": 1}, {"py/ref": [0]}]],
         ids=repr,
     )
     def test_a_tagged_or_referenced_int_fits_a_float(self, data: PlainTree) -> None:
@@ -957,10 +946,7 @@ class TestReferences:
         [["missing"], [0, 0], "a", 1, [True], [1.5], None],
         ids=repr,
     )
-    def test_a_bad_path_reference_is_rejected(
-        self,
-        ref: MutablePlainTree,
-    ) -> None:
+    def test_a_bad_path_reference_is_rejected(self, ref: MutablePlainTree) -> None:
         with pytest.raises(ReadError, match="py/ref"):
             from_plain({"a": [1], "b": {"py/ref": ref}}, object)
 
@@ -1292,11 +1278,7 @@ class TestDecodeEdges:
         assert counts == [(1, 1), (1, 2)]
 
     def test_each_py_ref_read_counts_one_reference(self) -> None:
-        state = deserialize._Decoding(
-            hooks={},
-            allow_imports=False,
-            placed={("a",): 1},
-        )
+        state = deserialize._Decoding(hooks={}, allow_imports=False, placed={("a",): 1})
 
         counts = [
             (
@@ -1427,11 +1409,7 @@ class TestTypedDict:
 
         assert second is first
 
-    @pytest.mark.parametrize(
-        "ref",
-        [{"py/ref": []}, {"py/id": 0}],
-        ids=repr,
-    )
+    @pytest.mark.parametrize("ref", [{"py/ref": []}, {"py/id": 0}], ids=repr)
     def test_a_reference_to_a_non_typed_dict_is_refused(
         self,
         ref: MutablePlainTree,
@@ -1724,12 +1702,7 @@ class TestReferenceFit:
 
     @pytest.mark.parametrize(
         ("value", "target", "expected"),
-        [
-            (1, Any, True),
-            (1, object, True),
-            (1, _T, True),
-            (1, NamedInt, True),
-        ],
+        [(1, Any, True), (1, object, True), (1, _T, True), (1, NamedInt, True)],
         ids=repr,
     )
     def test_a_target_isinstance_cannot_judge_fits_anything(
@@ -1918,10 +1891,7 @@ class TestReduce:
     def test_each_recipe_part_sits_at_its_index(self) -> None:
         # The callable is a reduce of its own: ``getattr(list, "copy")`` yields a
         # bound ``list.copy`` whose recipe holds a list a later ``py/ref`` names.
-        func = _reduce(
-            {"py/function": "builtins.getattr"},
-            {"py/tuple": [[7], "copy"]},
-        )
+        func = _reduce({"py/function": "builtins.getattr"}, {"py/tuple": [[7], "copy"]})
         tree: MutablePlainTree = {
             "r": _reduce(func, _NO_ARGS),
             "f": {"py/ref": ["r", 0, 1, 0]},
@@ -1950,11 +1920,7 @@ class TestReduce:
 
     @pytest.mark.parametrize(
         ("parts", "expected"),
-        [
-            ((None, [1, 2]), [1, 2]),
-            ((None, None), []),
-            ((None, None, None), []),
-        ],
+        [((None, [1, 2]), [1, 2]), ((None, None), []), ((None, None, None), [])],
         ids=repr,
     )
     def test_trailing_parts_apply_only_when_present(
@@ -2179,9 +2145,7 @@ class TestHooked:
         reference: MutablePlainTree,
         reason: str,
     ) -> None:
-        tree: MutablePlainTree = {
-            "r": {"py/hook": [f"{__name__}.Tensor", [reference]]},
-        }
+        tree: MutablePlainTree = {"r": {"py/hook": [f"{__name__}.Tensor", [reference]]}}
 
         assert _bad_reasons(tree, hooks=_HOOKS) == {("r", 1, 0): reason}
 
@@ -2220,11 +2184,7 @@ class TestTypeTags:
                 dict[str, type[int]],
                 "'builtins.max' does not name a class",
             ),
-            (
-                {"py/function": 1},
-                dict[str, object],
-                "cannot read 1 as a function path",
-            ),
+            ({"py/function": 1}, dict[str, object], "cannot read 1 as a function path"),
             (
                 {"py/function": "math.pi"},
                 dict[str, object],
@@ -2331,11 +2291,7 @@ class TestBadParts:
             ({"py/frozenset": 1}, object, {(): "cannot read 1 as <class 'object'>"}),
             ("ab", set[str], {(): "cannot read 'ab' as set[str]"}),
             ("ab", frozenset[str], {(): "cannot read 'ab' as frozenset[str]"}),
-            (
-                {"py/set": [1, "a"]},
-                set[int],
-                {(1,): "cannot read 'a' as int"},
-            ),
+            ({"py/set": [1, "a"]}, set[int], {(1,): "cannot read 'a' as int"}),
             (
                 {"py/frozenset": [1, "a"]},
                 frozenset[int],
@@ -2356,11 +2312,7 @@ class TestBadParts:
                 object,
                 {(): "invalid py/tuple envelope: {'py/tuple': [], 'x': 1}"},
             ),
-            (
-                {"py/unknown": 1},
-                object,
-                {(): "unknown tag among ['py/unknown']"},
-            ),
+            ({"py/unknown": 1}, object, {(): "unknown tag among ['py/unknown']"}),
             (
                 {"py/unknown": 1, "b": 2},
                 Point,
@@ -2466,10 +2418,7 @@ _MALFORMED_NODES: Final[tuple[tuple[MutablePlainTree, str], ...]] = (
     ({"py/id": 0, "x": 1}, "invalid py/id reference: {'py/id': 0, 'x': 1}"),
     ({"py/ref": "a"}, "invalid py/ref reference: {'py/ref': 'a'}"),
     ({"py/id": True}, "invalid py/id reference: {'py/id': True}"),
-    (
-        {"py/tuple": [1], "x": 2},
-        "invalid py/tuple envelope: {'py/tuple': [1], 'x': 2}",
-    ),
+    ({"py/tuple": [1], "x": 2}, "invalid py/tuple envelope: {'py/tuple': [1], 'x': 2}"),
     ({"py/unknown": 1}, "unknown tag among ['py/unknown']"),
     ({"py/unknown": 1, "b": 2}, "unknown tag among ['b', 'py/unknown']"),
 )
@@ -3064,10 +3013,7 @@ class TestFieldTypes:
     def test_a_missing_hint_reads_as_object(self) -> None:
         assert deserialize._field_types(Slotted) == {}
         assert deserialize._field_types(LocalReduce) == {}
-        assert dict(deserialize._field_types(SlotChild)) == {
-            "x": int,
-            "extra": object,
-        }
+        assert dict(deserialize._field_types(SlotChild)) == {"x": int, "extra": object}
 
     def test_a_module_level_class_is_cached(self) -> None:
         first = deserialize._field_types(Point)
@@ -3708,10 +3654,7 @@ class TestEdges:
                 + ", ".join(f"'{index}': {index}" for index in range(100))
                 + ", ...}",
             ),
-            (
-                set(range(101)),
-                "{" + ", ".join(map(str, range(100))) + ", ...}",
-            ),
+            (set(range(101)), "{" + ", ".join(map(str, range(100))) + ", ...}"),
         ],
         ids=["dict", "set", "frozenset", "one", "long-dict", "long-set"],
     )
@@ -3815,13 +3758,7 @@ class TestDefaultConcreteTypes:
 
     @pytest.mark.parametrize(
         "target",
-        [
-            dict[str, list[int]],
-            MutableMapping[str, list[int]],
-            object,
-            Any,
-            Shape,
-        ],
+        [dict[str, list[int]], MutableMapping[str, list[int]], object, Any, Shape],
         ids=repr,
     )
     def test_a_type_with_no_override_reads_as_without_them(
@@ -4467,9 +4404,7 @@ def test_an_override_keeps_whether_a_member_reads_tags_as_keys(
 
     assert (
         overridden in deserialize._MAPPING_DECODERS
-    ) is deserialize._reads_tags_as_keys(
-        declared,
-    )
+    ) is deserialize._reads_tags_as_keys(declared)
 
 
 type _Cycle = list[_Cycle] | None

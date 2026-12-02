@@ -47,14 +47,7 @@ import sys
 import tempfile
 
 from scripts import bench_configs
-from treekle import (
-    deserialize,
-    from_plain,
-    json_dumps,
-    json_loads,
-    serialize,
-    to_plain,
-)
+from treekle import deserialize, from_plain, json_dumps, json_loads, serialize, to_plain
 
 
 _THIS: Final[Path] = Path(__file__).resolve()
@@ -129,11 +122,7 @@ class Flags(Protocol):
 
 def _add_arguments(parser: argparse.ArgumentParser) -> None:
     """Register flags on ``parser``."""
-    parser.add_argument(
-        "--base",
-        default="c4afb1c292",
-        help="The first ref counted.",
-    )
+    parser.add_argument("--base", default="c4afb1c292", help="The first ref counted.")
     parser.add_argument(
         "--ref",
         action="append",

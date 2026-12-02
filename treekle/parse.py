@@ -25,9 +25,7 @@ if TYPE_CHECKING:
     from treekle.types import MutablePlainTree
 
 
-__all__ = [
-    "parse",
-]
+__all__ = ["parse"]
 
 
 @overload

@@ -264,13 +264,7 @@ def test_build_uses_the_checkout_interpreter_and_import_path(
 ) -> None:
     calls: list[list[str]] = []
 
-    def run(
-        argv: list[str],
-        *,
-        cwd: Path,
-        env: dict[str, str],
-        check: bool,
-    ) -> None:
+    def run(argv: list[str], *, cwd: Path, env: dict[str, str], check: bool) -> None:
         assert check is True
         assert cwd == tmp_path
         assert env["PYTHONPATH"] == str(tmp_path)

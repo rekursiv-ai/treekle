@@ -110,22 +110,14 @@ from treekle.reflect import (
     resolve_import,
     resolves_to,
 )
-from treekle.types import (
-    Classes,
-    Dialect,
-    Hooks,
-    MutablePlainTree,
-    PlainTree,
-)
+from treekle.types import Classes, Dialect, Hooks, MutablePlainTree, PlainTree
 
 
 if TYPE_CHECKING:
     from _typeshed import DataclassInstance
 
 
-__all__ = [
-    "to_plain",
-]
+__all__ = ["to_plain"]
 
 
 @overload
@@ -397,10 +389,7 @@ def _encode_node(value: object, state: _Encoding) -> object:
     return _kind_encoder(kind)(value, state)
 
 
-def _recover(
-    error: TypeError,
-    state: _Encoding,
-) -> tuple[_Node, str | int, object]:
+def _recover(error: TypeError, state: _Encoding) -> tuple[_Node, str | int, object]:
     """Drop parts down to the innermost reduce and encode it by protocol instead."""
     stack = state.stack
     while stack:
@@ -419,11 +408,7 @@ def _recover(
     raise error
 
 
-def _push_items(
-    node: list[object],
-    state: _Encoding,
-    declared: _DeclaredParts,
-) -> None:
+def _push_items(node: list[object], state: _Encoding, declared: _DeclaredParts) -> None:
     """Queue each part of ``node`` that is not yet plain, the first last."""
     stack, here, python = state.stack, state.here, state.dialect == "python"
     for index in range(len(node) - 1, -1, -1):
@@ -590,11 +575,7 @@ def _untagged_leaf(value: object, declared: object) -> str | int | float | None:
 # A leaf's verdict never reads the value: its first union member decides, and a
 # member that builds the leaf's class is a class, whose fit the class settles.
 # The Rust core asks this once per leaf class, text class and declared type.
-def _settled_leaf(
-    kind: type,
-    text: type[str | int | float],
-    declared: object,
-) -> bool:
+def _settled_leaf(kind: type, text: type[str | int | float], declared: object) -> bool:
     """Return whether ``declared`` reads every ``kind`` leaf written as ``text`` back."""
     # pragma: no mutate[truthiness] start -- Any falsy mapping skips `_untagged_decoder`'s overrides, as `{}` does.
     implied, _ = _implied_by(text(), kind, declared, {}, _KindFit(kind=kind))
@@ -1358,9 +1339,7 @@ _EMPTIES: Final = frozenset((dict, list, set, frozenset, MappingProxyType))
 """Containers a default may leave out when empty."""
 
 
-_LEAF_DEFAULTS: Final = frozenset(
-    (type(None), bool, int, float, str, bytes, tuple),
-)
+_LEAF_DEFAULTS: Final = frozenset((type(None), bool, int, float, str, bytes, tuple))
 """The classes besides enums and ``_EMPTIES`` ``_inferred`` can match."""
 
 
@@ -1431,12 +1410,7 @@ _python_to_plain: Final = to_plain
 def _walker[F](python: F) -> F:
     """Return the Rust core's ``to_plain`` when it serves, else ``python``."""
     # pragma: no mutate start -- mutmut's tree has no core; test_a_built_core_writes pins it.
-    return native(
-        python,
-        name="to_plain",
-        setup="setup_encode",
-        module=globals(),
-    )
+    return native(python, name="to_plain", setup="setup_encode", module=globals())
     # pragma: no mutate end
 
 

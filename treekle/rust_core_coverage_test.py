@@ -134,11 +134,7 @@ class _Record(dict[object, object]):
 
 @pytest.mark.parametrize(
     "data",
-    [
-        {"x": 1, 2: "an int key"},
-        {"x": 1, "é": 2},
-        _Record({"x": 1}),
-    ],
+    [{"x": 1, 2: "an int key"}, {"x": 1, "é": 2}, _Record({"x": 1})],
     ids=["a key that is not a str", "a non-ASCII key", "a dict subclass"],
 )
 def test_a_record_with_unusual_keys_reads_as_python_reads_it(

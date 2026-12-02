@@ -11,12 +11,7 @@ tuples, or to dicts and lists, whichever form it starts in. Both always copy.
 
 from __future__ import annotations
 
-from collections.abc import (
-    Callable,
-    Iterator,
-    Mapping,
-    Sequence,
-)
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from types import MappingProxyType
 from typing import TYPE_CHECKING, cast, overload
 
@@ -25,10 +20,7 @@ if TYPE_CHECKING:
     from treekle.types import MutablePlainTree, Plain, PlainTree
 
 
-__all__ = [
-    "immutable",
-    "mutable",
-]
+__all__ = ["immutable", "mutable"]
 
 
 @overload

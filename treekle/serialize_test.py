@@ -613,10 +613,7 @@ class TestToPlain:
                 _then(_frozen, Bare(1)),
                 [{"py/frozenset": [_BARE_TREE]}, {"py/ref": [0, 0]}],
             ),
-            (
-                _then(_node, list[Node]()),
-                [_NODE_TREE, {"py/ref": [0, "children"]}],
-            ),
+            (_then(_node, list[Node]()), [_NODE_TREE, {"py/ref": [0, "children"]}]),
             (
                 _then(Boxed, [1]),
                 [
@@ -1006,10 +1003,7 @@ class TestRoundTrip:
         tree = to_plain(value)
 
         assert isinstance(tree, dict)
-        assert list(tree) == [
-            "first",
-            "json://" + json.dumps({"py/tuple": [ref, ref]}),
-        ]
+        assert list(tree) == ["first", "json://" + json.dumps({"py/tuple": [ref, ref]})]
         restored = cast("dict[object, object]", _round_trip(value))
         assert restored == value
         key = next(key for key in restored if key != "first")
@@ -1121,9 +1115,7 @@ class TestRoundTrip:
 
         restored = from_plain(tree, object, hooks=_HOOKS, allow_imports=True)
 
-        assert tree == [
-            {"py/hook": [f"{__name__}.Tensor", [1.0, {"py/float": "inf"}]]},
-        ]
+        assert tree == [{"py/hook": [f"{__name__}.Tensor", [1.0, {"py/float": "inf"}]]}]
         assert isinstance(restored, list)
         assert isinstance(restored[0], Tensor)
         assert restored[0].values == [1.0, math.inf]
@@ -1404,9 +1396,7 @@ class TestImportPath:
     ) -> None:
         function = Nest.method_like
         for _ in range(3):
-            assert to_plain(function) == {
-                "py/function": f"{__name__}.Nest.method_like",
-            }
+            assert to_plain(function) == {"py/function": f"{__name__}.Nest.method_like"}
 
         monkeypatch.setattr(Nest, "method_like", _fake_encoder)
 
@@ -1520,12 +1510,7 @@ def _kinds(value: object) -> object:
 def _concrete_round_trip(value: object, target: object) -> object:
     """Return ``value`` written and read back as ``target`` under ``_FROZEN``."""
     tree = to_plain(value, target=target, default_concrete_types=_FROZEN)
-    return from_plain(
-        tree,
-        target,
-        allow_imports=True,
-        default_concrete_types=_FROZEN,
-    )
+    return from_plain(tree, target, allow_imports=True, default_concrete_types=_FROZEN)
 
 
 @dataclass(frozen=True, kw_only=True, slots=True)
@@ -2149,10 +2134,7 @@ class TestDefaultConcreteTypes:
     @pytest.mark.parametrize(
         ("loose", "tree"),
         [
-            (
-                immutable({"a": [1]}),
-                {"py/mappingproxy": {"a": {"py/tuple": [1]}}},
-            ),
+            (immutable({"a": [1]}), {"py/mappingproxy": {"a": {"py/tuple": [1]}}}),
             ({"a": [1]}, {"a": [1]}),
         ],
         ids=["frozen", "mutable"],
@@ -2201,9 +2183,7 @@ class TestDefaultConcreteTypes:
         assert isinstance(tree, dict)
         assert tree["plain"] == {"a": 1}
 
-    def test_union_members_that_disagree_tag_only_what_they_disagree_on(
-        self,
-    ) -> None:
+    def test_union_members_that_disagree_tag_only_what_they_disagree_on(self) -> None:
         value = Shelf(either_way={"a": [1], "b": (2,)})
 
         tree = to_plain(value, target=Shelf, default_concrete_types=_FROZEN)
@@ -2691,10 +2671,7 @@ class TestDefaults:
                 ),
                 Defaulted,
             ),
-            (
-                [Defaulted(name="a"), Defaulted(name="b", note="x")],
-                list[Defaulted],
-            ),
+            ([Defaulted(name="a"), Defaulted(name="b", note="x")], list[Defaulted]),
         ],
         ids=["defaults", "some set", "one left out", "records in a list"],
     )
@@ -2727,10 +2704,7 @@ class TestDefaults:
         tree = to_plain(value, target=SharedHolder)
         read = from_plain(tree, SharedHolder)
 
-        assert tree == {
-            "records": [{}],
-            "shared": {"py/ref": ["records", 0, "cache"]},
-        }
+        assert tree == {"records": [{}], "shared": {"py/ref": ["records", 0, "cache"]}}
         assert read.shared is read.records[0].cache
 
     def test_a_shared_left_out_value_reads_back_shared_through_json(self) -> None:
@@ -3192,10 +3166,7 @@ def test_a_container_under_a_union_is_tagged_only_where_untagged_reads_otherwise
 
 @pytest.mark.parametrize(
     "value",
-    [
-        MappingProxyType({"a": (1, 2), "b": "x"}),
-        MappingProxyType({"a": (1, 2)}),
-    ],
+    [MappingProxyType({"a": (1, 2), "b": "x"}), MappingProxyType({"a": (1, 2)})],
     ids=repr,
 )
 def test_a_tagged_value_s_parts_are_typed_by_the_member_that_reads_it_whole(
@@ -3482,10 +3453,7 @@ def test_a_datetime_stays_tagged_where_its_text_would_read_as_text(
     assert from_plain(written, declared) == moment
 
 
-@pytest.mark.parametrize(
-    ("dialect", "queued"),
-    [("json", [6, 5]), ("python", [6])],
-)
+@pytest.mark.parametrize(("dialect", "queued"), [("json", [6, 5]), ("python", [6])])
 def test_only_parts_not_yet_plain_are_queued(
     dialect: Dialect,
     queued: list[int],

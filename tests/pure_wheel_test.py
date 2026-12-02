@@ -17,9 +17,7 @@ def test_the_release_builds_with_the_hatchling_the_tests_use() -> None:
     script = (root / "scripts/build_pure_wheel.py").read_text().splitlines()
     block = script[script.index("# /// script") + 1 : script.index("# ///")]
     metadata = tomllib.loads("\n".join(line.removeprefix("# ") for line in block))
-    assert metadata["dependencies"] == [
-        f"hatchling=={installed_version('hatchling')}",
-    ]
+    assert metadata["dependencies"] == [f"hatchling=={installed_version('hatchling')}"]
 
 
 if __name__ == "__main__":
