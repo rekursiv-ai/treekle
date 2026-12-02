@@ -72,9 +72,7 @@ def test_accepts_the_core_walkers_with_a_core(
     assert capsys.readouterr().out == "native: /wheel/_rust.so\n"
 
 
-def test_rejects_a_native_wheel_without_a_core(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_rejects_a_native_wheel_without_a_core(monkeypatch: pytest.MonkeyPatch) -> None:
     _without_core(monkeypatch)
     assert _exit_message(monkeypatch, "native") == f"{_CORE} is missing"
 

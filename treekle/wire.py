@@ -22,18 +22,10 @@ from treekle.serialize import _python_to_plain, to_plain
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
-    from treekle.types import (
-        Classes,
-        Dialect,
-        Hooks,
-        MutablePlainTree,
-    )
+    from treekle.types import Classes, Dialect, Hooks, MutablePlainTree
 
 
-__all__ = [
-    "json_dumps",
-    "json_loads",
-]
+__all__ = ["json_dumps", "json_loads"]
 
 
 @overload

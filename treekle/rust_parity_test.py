@@ -164,9 +164,7 @@ class Node:
     parent: Node | None = None
 
 
-@dataclass(
-    slots=True,
-)  # house-ignore[dataclass] -- Built positionally, as ``Node`` is.
+@dataclass(slots=True)  # house-ignore[dataclass] -- Built positionally, as ``Node`` is.
 class Carrier:
     """A record like ``Node`` whose last field holds any value."""
 
@@ -757,10 +755,7 @@ def _shape(tree: object) -> object:
         items = cast("dict[object, object]", tree).items()
         return (name, [(key, _shape(value)) for key, value in items])
     if isinstance(tree, (list, tuple)):
-        return (
-            name,
-            [_shape(item) for item in cast("list[object]", tree)],
-        )
+        return (name, [_shape(item) for item in cast("list[object]", tree)])
     if isinstance(tree, float) and math.isnan(tree):
         return ("nan",)
     return (type(tree).__name__, tree)
@@ -1091,9 +1086,7 @@ class _SlottedPair:
 
 @needs_rust
 @pytest.mark.parametrize("proxy", [False, True])
-def test_hook_added_to_empty_mapping_during_walk_matches_python(
-    proxy: bool,
-) -> None:
+def test_hook_added_to_empty_mapping_during_walk_matches_python(proxy: bool) -> None:
     hooks: dict[type, tuple[object, object]] = {}
 
     def encode_tensor(value: Tensor) -> list[float]:
@@ -1196,10 +1189,7 @@ class EditsWhileRead:
     "change",
     ["grow", "shrink", "swap_a_later_key", "swap_the_read_key", "values_only"],
 )
-def test_dict_changed_while_read_matches_python(
-    target: object,
-    change: str,
-) -> None:
+def test_dict_changed_while_read_matches_python(target: object, change: str) -> None:
     # The dict is iterated live while each value reads, so these follow
     # CPython's item-iterator checks: a size change, then more items than
     # the dict began with.
@@ -1877,10 +1867,7 @@ def test_a_stored_record_runs_the_same_user_code_in_both() -> None:
 
 
 @needs_rust
-@pytest.mark.parametrize(
-    "tag",
-    ["py/tuple", "py/list", "py/dict", "py/mappingproxy"],
-)
+@pytest.mark.parametrize("tag", ["py/tuple", "py/list", "py/dict", "py/mappingproxy"])
 def test_a_union_asks_a_record_for_value_tags_as_python_does(tag: str) -> None:
     payload: object = {"a": 1} if tag in {"py/dict", "py/mappingproxy"} else [1]
     target = Mapping[str, object] | Sequence[int]
@@ -2209,9 +2196,7 @@ def test_records_whose_fields_imply_containers_encode_natively_as_python_does(
 
 
 @pytest.mark.parametrize("mutable", [True, False], ids=["mutable", "frozen"])
-def test_rolled_back_registrations_deep_in_the_tree_match_python(
-    mutable: bool,
-) -> None:
+def test_rolled_back_registrations_deep_in_the_tree_match_python(mutable: bool) -> None:
     # A set member and an escaped key are encoded once for their text, and
     # what that registers is forgotten.
     inner = Frozen(1)
@@ -2403,11 +2388,7 @@ _DEEP_READS: dict[str, tuple[Callable[[], object], object, dict[str, object]]] =
         _Tree,
         {},
     ),
-    "dataclass chain": (
-        lambda: _plain_chain(_PAST_DECODER_FAST_PATHS),
-        Node,
-        {},
-    ),
+    "dataclass chain": (lambda: _plain_chain(_PAST_DECODER_FAST_PATHS), Node, {}),
     "dataclass chain with a bad deepest field": (
         lambda: _bad_leaf_chain(_PAST_FAST_PATHS),
         Node,
@@ -3169,9 +3150,7 @@ def test_an_instance_whose_class_is_reassigned_writes_as_python_does() -> None:
 
 @needs_rust
 @pytest.mark.parametrize("slots", [False, True], ids=["dict-backed", "slotted"])
-def test_a_member_that_drops_a_later_member_writes_as_python_does(
-    slots: bool,
-) -> None:
+def test_a_member_that_drops_a_later_member_writes_as_python_does(slots: bool) -> None:
     # Python reads every member before encoding any, so the dropped list is
     # still written; read lazily, it would be gone, or freed, by its turn.
     printed = _run_python(
@@ -3932,12 +3911,7 @@ _TYPED_TEXTS: list[tuple[str, str, object, bool]] = [
         _Batch,
         True,
     ),
-    (
-        "union member as an int",
-        _BATCH.replace(_DICT_ROW, "5"),
-        _Batch,
-        True,
-    ),
+    ("union member as an int", _BATCH.replace(_DICT_ROW, "5"), _Batch, True),
     (
         "escaped key not canonical",
         _BATCH.replace("json://1", "json://01"),

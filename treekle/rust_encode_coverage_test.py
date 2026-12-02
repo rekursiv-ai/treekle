@@ -742,9 +742,7 @@ def test_a_record_s_class_gaining_a_value_is_tagged_again(
         ),
     )
     vars(module).update(Inner=inner, Outer=outer)
-    value = cast(Callable[..., object], outer)(
-        cast(Callable[..., object], inner)(1),
-    )
+    value = cast(Callable[..., object], outer)(cast(Callable[..., object], inner)(1))
 
     for change in (None, "set", "delete"):
         if change == "set":
@@ -792,11 +790,7 @@ def many_classes(
     monkeypatch.setitem(sys.modules, module.__name__, module)
     qualname = "".join(("Ma", "ny"))
     kinds: list[type] = [
-        type(
-            "Many",
-            (),
-            {"__qualname__": qualname, "__module__": module.__name__},
-        )
+        type("Many", (), {"__qualname__": qualname, "__module__": module.__name__})
         for _ in range(16_385)
     ]
     return module, qualname, kinds

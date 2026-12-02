@@ -100,9 +100,7 @@ if TYPE_CHECKING:
     from _typeshed import DataclassInstance
 
 
-__all__ = [
-    "from_plain",
-]
+__all__ = ["from_plain"]
 
 
 @overload
@@ -294,12 +292,7 @@ type _Decoder = Callable[[PlainTree, object, FieldPath, _Decoding], object]
 
 # Containers wait on a stack of frames rather than the call stack, so a tree of any
 # depth reads; recursion stopped near a thousand levels.
-def _decode(
-    data: PlainTree,
-    target: object,
-    at: FieldPath,
-    state: _Decoding,
-) -> object:
+def _decode(data: PlainTree, target: object, at: FieldPath, state: _Decoding) -> object:
     """Decode ``data`` as ``target``, one frame per container still being read."""
     root = _start(data, target, at, state)
     if not isinstance(root, _Frame):
@@ -351,12 +344,7 @@ def _close(frame: _Frame, state: _Decoding) -> None:
 
 
 # A union rereads its data through each member, so only the member's frame counts.
-def _start(
-    data: PlainTree,
-    target: object,
-    at: FieldPath,
-    state: _Decoding,
-) -> object:
+def _start(data: PlainTree, target: object, at: FieldPath, state: _Decoding) -> object:
     """Start ``data`` as ``target``: its value, or a frame that reads its parts."""
     value = _start_node(data, target, at, state)
     if isinstance(value, _Frame) and not isinstance(value, _Union):
@@ -603,12 +591,7 @@ def _fits(value: object, target: object, *, whole: bool = False) -> bool:
 # element types too. Only the containers a reference can name are walked: lists,
 # sets, and mappings; a tuple or frozenset was read item by item already, so of a
 # tuple only a fixed arity is checked, unless the whole value is judged.
-def _shallow_fit(
-    value: object,
-    target: object,
-    *,
-    whole: bool,
-) -> bool | _Parts:
+def _shallow_fit(value: object, target: object, *, whole: bool) -> bool | _Parts:
     """Judge ``value`` against ``target`` alone, or return the parts left to judge."""
     # A part that did not read is already recorded where it sits.
     if isinstance(value, Invalid):
@@ -697,10 +680,7 @@ def _has_members(value: object, protocol: type) -> bool:
     return all(hasattr(value, name) for name in members)
 
 
-def _decode_reference(
-    node: Mapping[str, PlainTree],
-    state: _Decoding,
-) -> object:
+def _decode_reference(node: Mapping[str, PlainTree], state: _Decoding) -> object:
     """Return the object a ``py/id`` envelope names."""
     index = node["py/id"]
     if (
@@ -718,10 +698,7 @@ def _decode_reference(
     return value
 
 
-def _decode_path_reference(
-    node: Mapping[str, PlainTree],
-    state: _Decoding,
-) -> object:
+def _decode_path_reference(node: Mapping[str, PlainTree], state: _Decoding) -> object:
     """Return the object a ``py/ref`` envelope names by its first path."""
     path = node["py/ref"]
     if (
@@ -752,12 +729,7 @@ def _replace(index: int, value: object, at: FieldPath, state: _Decoding) -> None
     state.placed[at] = value
 
 
-def _invalid(
-    value: object,
-    reason: str,
-    at: FieldPath,
-    state: _Decoding,
-) -> Invalid:
+def _invalid(value: object, reason: str, at: FieldPath, state: _Decoding) -> Invalid:
     """Record ``value`` as bad at ``at`` and return its placeholder."""
     invalid = Invalid(raw=cast("PlainTree", value), reason=reason)
     state.bad[at] = invalid
@@ -1253,11 +1225,7 @@ def _decode_untagged_proxy(
     return frame
 
 
-def _as_proxy(
-    decoded: object,
-    *,
-    proxy: MappingProxyType[Hashable, object],
-) -> object:
+def _as_proxy(decoded: object, *, proxy: MappingProxyType[Hashable, object]) -> object:
     """Return ``proxy``, whose dict the frame filled with ``decoded``."""
     del decoded
     return proxy
@@ -1312,10 +1280,7 @@ def _decode_key(
     raw: PlainTree = key
     if key.startswith("json://"):
         try:
-            raw = cast(
-                "PlainTree",
-                json.loads(key.removeprefix("json://")),
-            )
+            raw = cast("PlainTree", json.loads(key.removeprefix("json://")))
         except json.JSONDecodeError as error:
             raise ReadError(f"invalid escaped key {_shown(key)}") from error
     decoded = _decode(raw, target, at, state)
@@ -1430,9 +1395,7 @@ def _decode_object(
     types = _field_types(target)
     unknown = sorted(set(data) - set(types))
     if unknown:
-        raise ReadError(
-            f"{name}: unknown field(s) {unknown}; valid: {sorted(types)}",
-        )
+        raise ReadError(f"{name}: unknown field(s) {unknown}; valid: {sorted(types)}")
     # A record, tagged or with its class implied, is state ``to_plain`` took from
     # a built object, so it is restored as is: running ``__init__`` again would
     # rerun a ``__post_init__`` that already transformed it. Allocated before its
@@ -2613,12 +2576,9 @@ def _single_hint(
     try:
         return cast(
             "object",
-            get_type_hints(
-                single,
-                globalns,
-                localns,
-                include_extras=include_extras,
-            )["hint"],
+            get_type_hints(single, globalns, localns, include_extras=include_extras)[
+                "hint"
+            ],
         )
     except (AttributeError, NameError, TypeError):
         return PENDING
@@ -2869,12 +2829,7 @@ _python_from_plain: Final = from_plain
 def _walker[F](python: F) -> F:
     """Return the Rust core's ``from_plain`` when it serves, else ``python``."""
     # pragma: no mutate start -- mutmut's tree has no core; test_a_built_core_reads pins it.
-    return native(
-        python,
-        name="from_plain",
-        setup="setup_decode",
-        module=globals(),
-    )
+    return native(python, name="from_plain", setup="setup_decode", module=globals())
     # pragma: no mutate end
 
 

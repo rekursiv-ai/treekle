@@ -1,13 +1,7 @@
 from collections.abc import Mapping
 from typing import Literal, overload
 
-from treekle.types import (
-    Classes,
-    Dialect,
-    Hooks,
-    MutablePlainTree,
-    PlainTree,
-)
+from treekle.types import Classes, Dialect, Hooks, MutablePlainTree, PlainTree
 
 def setup_encode(module: dict[str, object]) -> None: ...
 def setup_decode(module: dict[str, object]) -> None: ...
