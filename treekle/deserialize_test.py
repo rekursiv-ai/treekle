@@ -44,7 +44,6 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 import datetime as dt
-import gc
 import importlib
 import inspect
 import math
@@ -3966,12 +3965,11 @@ class TestCaches:
         class Local:
             x: int
 
+        before = sys.getrefcount(Local)
         assert from_plain({"x": 1}, Local) == Local(x=1)
-        ref = weakref.ref(Local)
-        del Local
-        gc.collect()
 
-        assert ref() is None
+        # No reference a read keeps: the class goes once nothing else holds it.
+        assert sys.getrefcount(Local) == before
 
 
 class _RowTD(TypedDict):
