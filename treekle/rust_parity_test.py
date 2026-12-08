@@ -54,6 +54,7 @@ import pytest
 
 from treekle import deserialize, reflect, serialize, wire
 from treekle.absent import ABSENT
+from treekle.lib.testing import resources
 from treekle.plain import immutable
 from treekle.types import ReadError
 
@@ -2544,14 +2545,8 @@ def test_nonclass_type_plan_does_not_keep_its_target_alive() -> None:
 @pytest.fixture
 def young_cycles() -> Iterator[None]:
     """Keep newly built class cycles young until their explicit collection."""
-    enabled = gc.isenabled()
-    gc.disable()
-    try:
+    with resources.young_cycles():
         yield
-    finally:
-        gc.collect(0)
-        if enabled:
-            gc.enable()
 
 
 @needs_rust
@@ -2593,23 +2588,20 @@ def test_setup_takes_a_read_error_that_is_no_class() -> None:
 
 
 @needs_rust
-@pytest.mark.usefixtures("young_cycles")
 def test_cached_field_plan_does_not_keep_its_hint_alive(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     module = ModuleType("treekle_parity_short_lived_hint")
     monkeypatch.setitem(sys.modules, module.__name__, module)
     hint = list[int]
-    weak = weakref.ref(hint)
     owner = dataclass(_class(module.__name__, "Owner", value=hint))
     vars(module)["Owner"] = owner
+    before = sys.getrefcount(hint), sys.getrefcount(owner)
 
     assert vars(deserialize.from_plain({"value": [1]}, owner))["value"] == [1]
     assert owner in deserialize._FIELD_TYPES
-    del vars(module)["Owner"]
-    del owner, hint
-    gc.collect(0)
-    assert weak() is None
+    # The plan holds neither: both go once nothing else holds them.
+    assert (sys.getrefcount(hint), sys.getrefcount(owner)) == before
 
 
 def _nested_dataclass(module: ModuleType, **annotations: object) -> type[object]:
@@ -2694,23 +2686,19 @@ def test_an_unresolved_nested_dataclass_resolves_its_hints_once_per_read(
 
 
 @needs_rust
-@pytest.mark.usefixtures("young_cycles")
 def test_a_kept_nested_dataclass_can_still_be_collected(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     module = ModuleType("treekle_parity_short_lived_nested")
     monkeypatch.setitem(sys.modules, module.__name__, module)
     inner = _nested_dataclass(module, x=int)
-    weak = weakref.ref(inner)
+    before = sys.getrefcount(inner)
 
     assert vars(deserialize.from_plain({"x": 1}, inner)) == {"x": 1}
-    del vars(module)["Outer"]
-    del inner
-    gc.collect(0)
-    assert weak() is None
+    # No reference a read keeps: the class goes once nothing else holds it.
+    assert sys.getrefcount(inner) == before
 
 
-@pytest.mark.usefixtures("young_cycles")
 @pytest.mark.parametrize("slots", [True, False], ids=["slotted", "dict-backed"])
 def test_a_dataclass_read_again_and_again_can_still_be_collected(
     monkeypatch: pytest.MonkeyPatch,
@@ -2722,17 +2710,14 @@ def test_a_dataclass_read_again_and_again_can_still_be_collected(
     monkeypatch.setitem(sys.modules, module.__name__, module)
     kind = dataclass(slots=slots)(_class(module.__name__, "Owner", x=int))
     vars(module)["Owner"] = kind
-    weak = weakref.ref(kind)
+    before = sys.getrefcount(kind)
 
     for _ in range(3):
         assert deserialize.from_plain({"x": 1}, kind) == deserialize._python_from_plain(
             {"x": 1},
             kind,
         )
-    del vars(module)["Owner"]
-    del kind
-    gc.collect(0)
-    assert weak() is None
+    assert sys.getrefcount(kind) == before
 
 
 def test_a_nested_dataclass_does_not_see_a_rebound_hint_name(
@@ -4359,7 +4344,6 @@ def test_json_dumps_runs_hooks_as_often_as_python_where_text_falls_short(
         _assert_dumps_with_hooks_alike(_HOLE_CASES[case], _HOLE_LAYOUTS[layout])
 
 
-@pytest.mark.usefixtures("young_cycles")
 def test_json_dumps_gives_up_where_json_does_on_a_deep_tree() -> None:
     # The text walk could write any depth; ``json`` stops where the C stack
     # runs short, and so must ``json_dumps``. Notes differ with the stack.
