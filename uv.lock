@@ -1806,7 +1806,7 @@ wheels = [
 
 [[package]]
 name = "rekursiv-ai-typings"
-version = "0.1.31.dev4+g965cc380d"
+version = "0.1.31"
 source = { git = "https://github.com/rekursiv-ai/typings?branch=main#965cc380db49467bb56f7c9d2d8a8cb30d3cf9d3" }
 
 [[package]]
@@ -2303,7 +2303,7 @@ wheels = [
 
 [[package]]
 name = "treekle"
-version = "0.4.14"
+version = "0.4.15"
 source = { editable = "." }
 default-groups = ["default-cuda", "dev"]
 
