@@ -277,8 +277,8 @@ wheels = [
 
 [[package]]
 name = "codedoctor"
-version = "0.1.19.dev7+g281b52da7"
-source = { git = "https://github.com/rekursiv-ai/codedoctor?branch=main#281b52da78093fcd3e8b4b277e549fe2a25e1ee2" }
+version = "0.1.19.dev9+gd019e7b80"
+source = { git = "https://github.com/rekursiv-ai/codedoctor?branch=main#d019e7b808af494e4edfab6c4882f8aebba88bf0" }
 dependencies = [
     { name = "pyyaml" },
     { name = "rignore" },
@@ -1983,7 +1983,7 @@ wheels = [
 
 [[package]]
 name = "rekursiv-ai-typings"
-version = "0.1.32.dev6+g6221aab4f"
+version = "0.1.32"
 source = { git = "https://github.com/rekursiv-ai/typings?branch=main#6221aab4f8359e4c3e844bb10e3a97f924be789a" }
 
 [[package]]
@@ -2541,7 +2541,7 @@ wheels = [
 
 [[package]]
 name = "treekle"
-version = "0.4.15"
+version = "0.4.16"
 source = { editable = "." }
 default-groups = ["default-cuda", "dev"]
 
