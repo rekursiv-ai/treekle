@@ -1,0 +1,147 @@
+[project]
+name = "treekle"
+# Maturin cannot read a version from git, so treekle states one; release bumps it.
+version = "0.4.17"
+"!dynamic" = true
+description = "Pickle semantics as plain python trees."
+license-files = ["LICENSE"]
+keywords = ["serialization", "json", "pickle", "dataclasses", "configuration"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Rust",
+    "Topic :: Software Development :: Libraries",
+    "Typing :: Typed",
+]
+dependencies = [
+    # Prefer https://awesome-python.com deps over alternatives.
+]
+
+[project.urls]
+"!Documentation" = true
+Repository = "https://github.com/rekursiv-ai/treekle"
+Source = "https://github.com/rekursiv-ai/treekle"
+Issues = "https://github.com/rekursiv-ai/treekle/issues"
+Changelog = "https://github.com/rekursiv-ai/treekle/releases"
+
+[dependency-groups]
+"!stubs" = true
+publish = [
+    "build>=1.6.1",
+    "twine",
+]
+test = [
+    "pytest-timeout>=2.4.0",
+    "pytest-xdist>=3.8.0",
+    "pytest>=9.2.0",
+    "hypothesis>=6.170.14",
+    "pytest-cov>=7.1.0",
+    "nodejs-wheel-binaries>=24.19.0",
+    # tests/pure_wheel_test.py holds scripts/build_pure_wheel.py's pin to the
+    # hatchling this resolves.
+    "hatchling>=1.33.0",
+]
+-typecheck = ["ty-extensions>=0.1.1", "hatchling>=1.33.0"]
+"+typecheck" = [
+    "rekursiv-ai-typings>=0.1.11",
+]
+"+dev" = [
+    {include-group = "publish"},
+]
+
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+# Tool settings: single source of truth.
+# Preferred location for any tool setting, in order:
+#   pyproject.toml  >  .pre-commit-config.yaml  >  .github/workflows/ci.yml
+# Put a setting as high in this chain as the tool allows. Only drop to a lower
+# file when the higher one cannot express it (e.g. a CLI-only flag with no
+# config key). pyproject.toml holds tool config; .pre-commit-config.yaml is the
+# sole source for how hooks run (thread/worker counts, heap caps);
+# .github/workflows/ci.yml only invokes the hooks and must not redefine any
+# of these.
+
+[tool.maturin]
+# The Rust core builds into treekle/_rust; treekle falls back to Python without it.
+manifest-path = "rust/Cargo.toml"
+module-name = "treekle._rust"
+python-source = "."
+profile = "release"
+features = ["pyo3/extension-module"]
+exclude = [
+    {path = "**/*_test.py", format = "wheel"},
+    {path = "**/conftest.py", format = "wheel"},
+    # The vendored pytest harness imports pytest, a test-group dependency.
+    {path = "treekle/lib/testing/**", format = "wheel"},
+    {path = ".github/**", format = "sdist"},
+]
+
+[tool.hatch]
+"!version" = true
+
+[tool.hatch.build.targets]
+"!sdist" = true
+
+# The Python-only universal wheel, which scripts/build_pure_wheel.py builds with
+# hatchling. Maturin builds everything else and ignores this table.
+[tool.hatch.build.targets.wheel]
+packages = ["treekle"]
+exclude = ["*_test.py", "conftest.py", "*.so", "*.pyd", "treekle/lib/testing/**"]
+# Maturin's version, so every release file declares the same one. Hatchling
+# 1.32 defaults to 2.5, which PyPI uploads have rejected.
+core-metadata-version = "2.4"
+
+[tool.pytest.ini_options]
+-filterwarnings = ["ignore:Can.t initialize NVML:UserWarning", "ignore:CUDA initialization. Unexpected error from cudaGetDeviceCount:UserWarning", "ignore:.*invalid escape sequence:SyntaxWarning", "ignore:.*torch\\.jit\\.script_method.*:DeprecationWarning", "ignore:.*should not be instantiated.*:DeprecationWarning:torch._dynamo.side_effects", "ignore:The .grad attribute of a Tensor that is not a leaf Tensor:UserWarning", "ignore:Using .httpx. with .starlette.testclient. is deprecated:starlette.exceptions.StarletteDeprecationWarning", "ignore:The anyio.abc.BlockingPortal alias is deprecated:DeprecationWarning", "ignore:'asyncio.iscoroutinefunction' is deprecated and slated for removal in Python 3.16:DeprecationWarning:zendriver.core.connection"]
+
+[tool.coverage.run]
+# Tests run the fallback wiring and the release scripts in child processes;
+# measure those too, or the lines they cover count as missed.
+patch = ["subprocess"]
+omit = [
+    "*_test.py",
+    "test_*.py",
+    "*/tests/*",
+    "*/.venv/*",
+    "*/typings/*",
+    "*/testdata/*",
+    "*/__main__.py",
+    # Wheels the tests extract to tmp_path and run in a subprocess.
+    "*/pytest-of-*/*",
+]
+
+[tool.coverage.report]
+fail_under = 100
+
+[tool.ruff.lint.isort]
+known-first-party = ["treekle"]
+
+[tool.uv]
+"!override-dependencies" = true
+"!workspace" = true
+"!index" = true
+# Rebuild the Rust core when its sources change, not only pyproject.toml.
+cache-keys = [
+    {file = "pyproject.toml"},
+    {file = "rust/Cargo.toml"},
+    {file = "rust/Cargo.lock"},
+    {file = "rust/build.rs"},
+    {file = "rust/src/**/*.rs"},
+]
+
+[tool.uv.sources]
+"!torch" = true
+
+[tool.codedoctor.lint]
+set = ["import-alias.first-party=treekle", "test-footer.runner=treekle.lib.testing.runner", "xdg-literal.helper=treekle.lib.userdirs", "userdirs-namespace.namespace=rekursiv-ai"]
+
+[pyproject]
+base = "pyproject.toml"
+extends = ["ops/github/shared/exports.delta.toml"]
