@@ -1435,6 +1435,34 @@ impl<'py, 'g> Decoder<'py, 'g> {
         ))
     }
 
+    /// ``_refusal``: ``cannot_read``, with a record target's hint.
+    fn refuse<T>(&mut self, data: &B<'py>, target: &B<'py>, plan: &Rc<Plan>) -> DR<T> {
+        if !self.expects_record(plan)? {
+            return self.cannot_read(data, target);
+        }
+        fail(format!(
+            "cannot read {} as {}; expected a py/object record of a class that fits it",
+            self.shown(data)?,
+            text(target)?
+        ))
+    }
+
+    /// ``_expects_record``: whether the target is, or has as a union member, a
+    /// Protocol or an abstract class that ``_decode_any`` reads.
+    fn expects_record(&mut self, plan: &Rc<Plan>) -> DR<bool> {
+        if plan.kind != Kind::Union {
+            return Ok(plan.kind == Kind::Any && !matches!(plan.fits, Fits::Always));
+        }
+        let members = plan.args.bind(self.py).clone();
+        for member in members.iter() {
+            let member_plan = self.plan_for(&member, plan.persistent)?;
+            if self.expects_record(&member_plan)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     fn class_name(&self, target: &B<'py>) -> PyResult<String> {
         if is_class(target) {
             return text(&target.getattr(pyo3::intern!(self.py, "__name__"))?);
@@ -2396,7 +2424,7 @@ impl<'py, 'g> Decoder<'py, 'g> {
         if let Some((target, plan)) = check
             && !self.fits(&value, &target, &plan)?
         {
-            return self.cannot_read(&value, &target);
+            return self.refuse(&value, &target, &plan);
         }
         Ok(value)
     }
@@ -2531,7 +2559,7 @@ impl<'py, 'g> Decoder<'py, 'g> {
             {
                 return Ok(Start::Value(self.b(&self.g.float_type).call1((data,))?));
             }
-            return self.cannot_read(data, target);
+            return self.refuse(data, target, plan);
         }
         if plan.kind == Kind::Union || !self.is_mapping(data)? {
             return self.run_kind(data, target, plan, at, None);
@@ -2539,9 +2567,11 @@ impl<'py, 'g> Decoder<'py, 'g> {
         let keys = classify(data);
         // Rule 3 of the contract in ``treekle``'s package docstring: below the
         // root a tag decides, so ``target`` refuses a tagged value only where
-        // a union is choosing the member to read by. A reference names a value
-        // its first occurrence decided, so it must always fit.
-        let mut checked = matches!(at, Loc::At(ROOT)) || self.choosing;
+        // a union is choosing the member to read by, or where it is a Protocol
+        // or an abstract class. A reference names a value its first occurrence
+        // decided, so it must always fit.
+        let mut checked =
+            matches!(at, Loc::At(ROOT)) || self.choosing || self.expects_record(plan)?;
         let value = if match &keys {
             Some(keys) => keys.reference,
             None => self.contains(data, pyo3::intern!(py, "py/ref"))?,
@@ -2595,7 +2625,7 @@ impl<'py, 'g> Decoder<'py, 'g> {
             }
         };
         if checked && !self.fits(&value, target, plan)? {
-            return self.cannot_read(&value, target);
+            return self.refuse(&value, target, plan);
         }
         Ok(Start::Value(value))
     }
@@ -2658,7 +2688,7 @@ impl<'py, 'g> Decoder<'py, 'g> {
         keys: Option<&TagKeys>,
     ) -> DR<Start<'py>> {
         let value = match plan.kind {
-            Kind::Any => return self.decode_any(data, at),
+            Kind::Any => return self.decode_any(data, target, plan, at),
             Kind::None => {
                 if !data.is_none() {
                     return fail(format!("cannot read {} as None", self.shown(data)?));
@@ -3256,6 +3286,7 @@ impl<'py, 'g> Decoder<'py, 'g> {
             Body::Union {
                 data,
                 target,
+                plan,
                 key,
                 references,
                 value,
@@ -3264,7 +3295,7 @@ impl<'py, 'g> Decoder<'py, 'g> {
                 if let Some(value) = value {
                     return Ok(value);
                 }
-                let refused = self.cannot_read(&data, &target);
+                let refused = self.refuse(&data, &target, &plan);
                 if self.references == references {
                     self.unread.insert(key, (data, target));
                 }
@@ -4805,7 +4836,16 @@ impl<'py, 'g> Decoder<'py, 'g> {
     }
 
     /// ``_decode_any``: untagged data for ``object``, ``Any``, or a Protocol, as is.
-    fn decode_any(&mut self, data: &B<'py>, at: Loc<'_, 'py>) -> DR<Start<'py>> {
+    fn decode_any(
+        &mut self,
+        data: &B<'py>,
+        target: &B<'py>,
+        plan: &Rc<Plan>,
+        at: Loc<'_, 'py>,
+    ) -> DR<Start<'py>> {
+        if !target.is(self.b(&self.g.object)) && !self.fits(data, target, plan)? {
+            return self.refuse(data, target, plan);
+        }
         if self.untagged || data.is_none() || is_str(data) || is_int(data) || is_float(data) {
             return Ok(Start::Value(data.clone()));
         }
@@ -4903,14 +4943,15 @@ impl<'py, 'g> Decoder<'py, 'g> {
         // it names another value, so it is never remembered.
         let key = (data.as_ptr() as usize, target.as_ptr() as usize);
         if self.unread.contains_key(&key) {
-            return self.cannot_read(data, target);
+            return self.refuse(data, target, plan);
         }
         let mut order = self.union_members(data, plan)?;
         // Below the root a tag decides (rule 3 of the contract in ``treekle``'s
         // package docstring): a value fitting no member reads by tags alone. A
         // union tried as another's member leaves that to the outer one, and a
-        // reference must fit a member. A ``py/object`` naming no class to build
-        // would read as data, not by its tag.
+        // reference must fit a member, as must a value where a member is a
+        // Protocol or an abstract class. A ``py/object`` naming no class to
+        // build would read as data, not by its tag.
         if !matches!(at, Loc::At(ROOT))
             && !self.choosing
             && self.is_mapping(data)?
@@ -4919,6 +4960,7 @@ impl<'py, 'g> Decoder<'py, 'g> {
             && !self.contains(data, pyo3::intern!(self.py, "py/id"))?
             && (!self.contains(data, pyo3::intern!(self.py, "py/object"))?
                 || self.objects_named()?)
+            && !self.expects_record(plan)?
         {
             order.push(BY_TAGS);
         }
