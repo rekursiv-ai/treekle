@@ -49,6 +49,7 @@ import inspect
 import math
 import numbers
 import os
+import re
 import sys
 import typing
 import weakref
@@ -166,6 +167,10 @@ class HintedLaterLocal:
 
 class Shape(Protocol):
     def area(self) -> float: ...
+
+
+class HasLength(Protocol):
+    def __len__(self) -> int: ...
 
 
 @dataclass(frozen=True, kw_only=True, slots=True)
@@ -1505,6 +1510,89 @@ class TestTypeBound:
         assert from_plain(data, target, allow_imports=True) is expected
 
 
+class TestUntaggedFit:
+    @pytest.mark.parametrize(
+        "data",
+        [{"side": 1.0}, "Square", 5, [1.0], None],
+        ids=repr,
+    )
+    @pytest.mark.parametrize("target", [Shape, Abstract], ids=repr)
+    def test_untagged_data_must_fit_a_protocol_or_an_abstract_class(
+        self,
+        data: MutablePlainTree,
+        target: object,
+    ) -> None:
+        with pytest.raises(ReadError, match="expected a py/object record"):
+            from_plain(data, target, allow_imports=True)
+
+    def test_an_untagged_part_must_fit_its_protocol(self) -> None:
+        with pytest.raises(ReadError) as raised:
+            from_plain([{"side": 1.0}], list[Shape])
+
+        assert list(raised.value.bad) == [(0,)]
+
+    def test_the_refusal_names_the_data_the_target_and_the_form_expected(self) -> None:
+        message = (
+            f"cannot read 'Square' as {Shape}; "
+            "expected a py/object record of a class that fits it"
+        )
+
+        with pytest.raises(ReadError, match=f"^{re.escape(message)}$"):
+            from_plain("Square", Shape)
+
+    def test_untagged_data_with_the_members_fits(self) -> None:
+        assert from_plain([1, 2], HasLength) == [1, 2]
+
+    def test_a_leaf_with_the_members_reads_as_itself_beside_a_tag(self) -> None:
+        tree: MutablePlainTree = [{"py/tuple": [1]}, "ab"]
+
+        assert from_plain(tree, list[HasLength]) == [(1,), "ab"]
+
+    def test_null_reads_where_a_union_allows_it(self) -> None:
+        assert from_plain(None, Shape | None) is None
+
+    @pytest.mark.parametrize("target", [Shape | None, Abstract | None], ids=repr)
+    def test_an_optional_refusal_names_the_form_expected(self, target: object) -> None:
+        message = (
+            f"cannot read 'Square' as {target}; "
+            "expected a py/object record of a class that fits it"
+        )
+
+        with pytest.raises(ReadError, match=f"^{re.escape(message)}$"):
+            from_plain("Square", target)
+
+
+class TestTaggedFit:
+    @pytest.mark.parametrize(
+        "target",
+        [list[Shape], list[Shape | None], list[Abstract], list[Abstract | None]],
+        ids=repr,
+    )
+    def test_a_tagged_part_must_fit_its_protocol_or_abstract_class(
+        self,
+        target: object,
+    ) -> None:
+        tree = to_plain([Flagged(name="a")])
+
+        with pytest.raises(ReadError, match="expected a py/object record") as raised:
+            from_plain(tree, target, allow_imports=True)
+
+        assert list(raised.value.bad) == [(0,)]
+
+    def test_a_tagged_part_that_fits_reads(self) -> None:
+        tree = to_plain([Square(side=1.0)])
+
+        assert from_plain(tree, list[Shape | None], allow_imports=True) == [
+            Square(side=1.0),
+        ]
+
+    @pytest.mark.parametrize("target", [list[int], list[int | str]], ids=repr)
+    def test_a_tagged_part_need_not_fit_a_concrete_type(self, target: object) -> None:
+        tree = to_plain([Flagged(name="a")])
+
+        assert from_plain(tree, target, allow_imports=True) == [Flagged(name="a")]
+
+
 class TestReferenceFit:
     def test_a_reference_must_fit_a_protocol(self) -> None:
         tree: MutablePlainTree = [1, {"py/ref": []}]
@@ -2468,7 +2556,7 @@ class TestFastPath:
     @pytest.mark.parametrize("allow_imports", [False, True], ids=repr)
     @pytest.mark.parametrize(
         "target",
-        [object, Any, list[object], list[Shape], Sequence[object]],
+        [object, Any, list[object], list[HasLength], Sequence[object]],
         ids=repr,
     )
     def test_a_malformed_node_reads_alike_on_every_path(
@@ -2572,23 +2660,18 @@ class TestDispatch:
     ) -> None:
         assert from_plain(tree, target, allow_imports=True) == expected
 
-    @pytest.mark.parametrize(
-        ("target", "expected"),
-        [
-            (Shape, {"py/object": f"{__name__}.Square", "side": 1.0}),
-            (Any, {"py/object": f"{__name__}.Square", "side": 1.0}),
-        ],
-        ids=repr,
-    )
-    def test_without_imports_an_untyped_object_record_stays_a_record(
-        self,
-        target: object,
-        expected: object,
-    ) -> None:
+    def test_without_imports_an_untyped_object_record_stays_a_record(self) -> None:
         tree = to_plain(Square(side=1.0))
 
-        assert from_plain(tree, target) == expected
-        assert from_plain(tree, target, allow_imports=True) == Square(side=1.0)
+        assert from_plain(tree, Any) == {"py/object": f"{__name__}.Square", "side": 1.0}
+        assert from_plain(tree, Any, allow_imports=True) == Square(side=1.0)
+
+    def test_without_imports_an_object_record_does_not_fit_a_protocol(self) -> None:
+        tree = to_plain(Square(side=1.0))
+
+        with pytest.raises(ReadError, match="expected a py/object record"):
+            from_plain(tree, Shape)
+        assert from_plain(tree, Shape, allow_imports=True) == Square(side=1.0)
 
     def test_without_imports_a_typed_object_record_reads_its_fields(self) -> None:
         tree = to_plain(Square(side=1.0))
@@ -3757,7 +3840,7 @@ class TestDefaultConcreteTypes:
 
     @pytest.mark.parametrize(
         "target",
-        [dict[str, list[int]], MutableMapping[str, list[int]], object, Any, Shape],
+        [dict[str, list[int]], MutableMapping[str, list[int]], object, Any],
         ids=repr,
     )
     def test_a_type_with_no_override_reads_as_without_them(

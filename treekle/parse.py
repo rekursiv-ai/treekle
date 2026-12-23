@@ -9,6 +9,8 @@ a default.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from contextlib import suppress
 from datetime import datetime
 from pathlib import PurePath
 from typing import TYPE_CHECKING, cast, overload
@@ -29,19 +31,23 @@ __all__ = ["parse"]
 
 
 @overload
-def parse[T](text: str, target: type[T]) -> T: ...
+def parse[T](text: str, target: type[T], *, allow_imports: bool = False) -> T: ...
 
 
 @overload
-def parse(text: str, target: object) -> object: ...
+def parse(text: str, target: object, *, allow_imports: bool = False) -> object: ...
 
 
-def parse(text: str, target: object) -> object:
+def parse(text: str, target: object, *, allow_imports: bool = False) -> object:
     """Read typed ``text`` as ``target``, accepting JSON or the bare word.
 
     Args:
       text: What a person typed, e.g. ``3e-4``, ``run_a``, or ``[1, 2]``.
       target: The type to produce.
+      allow_imports: Whether a tag in ``text`` may import the class it names, as
+        :func:`~treekle.deserialize.from_plain` reads it; then a bare word
+        that reads no other way, such as ``pkg.mod.Model``, is that class built
+        with its defaults.
 
     Returns:
       value: ``text`` as a ``target``.
@@ -52,16 +58,20 @@ def parse(text: str, target: object) -> object:
     """
     plain = _text_to_plain(text, target)
     try:
-        return from_plain(plain, target)
+        return from_plain(plain, target, allow_imports=allow_imports)
     except ReadError as error:
-        if plain == text:
-            raise
-        # The bare word is the fallback reading; when it fails too, the JSON
-        # reading's error says more about what the person meant.
-        try:
-            return from_plain(text, target)
-        except ReadError:
-            raise error from None
+        # JSON text falls back to the bare word, and a bare word to the class it
+        # names; when the fallback fails too, the first reading's error says more
+        # about what the person meant.
+        with suppress(ReadError):
+            if plain != text:
+                return from_plain(text, target)
+            if allow_imports:
+                built = from_plain({"py/object": text}, target, allow_imports=True)
+                # A mapping ``target`` reads the tag as a key, so it names no class.
+                if not isinstance(built, Mapping):
+                    return built
+        raise error from None
 
 
 def _text_to_plain(text: str, target: object) -> MutablePlainTree:

@@ -54,7 +54,9 @@ The contract, which ``serialize``, ``deserialize`` and the Rust core follow::
     #    declared(part) == the declared container's part type, else object
     # 3. A tag decides its node's class and shape: a py/object tag names the
     #    record whose hints declare its fields, and below the root a tagged
-    #    value is not refused for not fitting its declared type.
+    #    value is not refused for not fitting its declared type, unless that
+    #    type is a Protocol or an abstract class, or a union with one as a
+    #    member.
     # 4. An untagged node reads back as its tag would have: a record restores
     #    its state, and __init__ does not run. A field holding its default,
     #    or the empty container a builtin factory (list, dict, set, tuple,

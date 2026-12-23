@@ -320,8 +320,36 @@ def _finished(frame: _Frame, state: _Decoding) -> object:
     if frame.then is not None:
         value = frame.then(value)
     if frame.check is not _UNCHECKED and not _fits(value, frame.check):
-        raise ReadError(f"cannot read {_shown(value)} as {frame.check}")
+        raise _refusal(value, frame.check)
     return value
+
+
+def _refusal(data: object, target: object) -> ReadError:
+    """Return the refusal of ``data`` as ``target``, with a record target's hint."""
+    expected = (
+        "; expected a py/object record of a class that fits it"
+        if _expects_record(target)
+        else ""
+    )
+    return ReadError(f"cannot read {_shown(data)} as {target}{expected}")
+
+
+# Only the Protocols and abstract classes ``_decode_any`` reads count: ``object`` and
+# ``Any`` take any value, and an abstract class with a decoder of its own, such as
+# ``Mapping``, reads untagged data as its default concrete type.
+def _expects_record(target: object) -> bool:
+    """Return whether ``target`` is, or has as a union member, a Protocol or ABC."""
+    target = _resolve_alias(target)
+    origin: object = get_origin(target) or target
+    if _is_union(origin):
+        members = cast("tuple[object, ...]", get_args(target))
+        return any(_expects_record(member) for member in members)
+    return (
+        _is_class(origin)
+        and origin is not object
+        and not _is_any(origin)
+        and _target_decoder(target) is _decode_any
+    )
 
 
 def _unwind(stack: list[_Frame], error: ReadError, state: _Decoding) -> None:
@@ -384,7 +412,7 @@ def _start_node(
         # that are not ``float``; ``custom_json.convert`` read them as floats.
         if target is float and isinstance(data, (Real, Decimal)):
             return float(data)
-        raise ReadError(f"cannot read {_shown(data)} as {target}")
+        raise _refusal(data, target)
     decoder = _untagged_decoder(target, state.default_concrete_types)
     if decoder is _decode_union or not isinstance(data, Mapping):
         return decoder(data, target, at, state)
@@ -399,9 +427,12 @@ def _start_node(
             return frame
     # Rule 3 of the contract in ``treekle``'s package docstring: below the root a
     # tag decides, so ``target`` refuses a tagged value only where a union is
-    # choosing the member to read by. A reference names a value its first
-    # occurrence decided, so it must always fit.
-    checked = not at or state.choosing
+    # choosing the member to read by, or where it is a Protocol or an abstract
+    # class. A reference names a value its first occurrence decided, so it must
+    # always fit.
+    checked = (
+        not at or state.choosing or (decoder is _decode_any and _expects_record(target))
+    )
     if "py/ref" in data:
         value = _decode_path_reference(data, state)
         checked = True
@@ -432,7 +463,7 @@ def _start_node(
                 value.check = target
             return value
     if checked and not _fits(value, target):
-        raise ReadError(f"cannot read {_shown(value)} as {target}")
+        raise _refusal(value, target)
     return value
 
 
@@ -1638,7 +1669,11 @@ def _decode_any(
     state: _Decoding,
 ) -> object:
     """Decode untagged data for ``object``, ``Any``, or a Protocol, as is."""
-    del target
+    # Rule 1 of the contract in ``treekle``'s package docstring: untagged data is
+    # read as a Protocol or an abstract class only where it fits it, so a Protocol
+    # slot cannot end up holding the plain text or mapping it was given.
+    if target is not object and not _fits(data, target):
+        raise _refusal(data, target)
     # Callers edit a read record's untyped members in place, so tag-free data
     # must come back as the very objects passed in.
     if state.untagged or data is None or isinstance(data, (str, int, float)):
@@ -1661,7 +1696,7 @@ def _decode_union(
     # value, so it is never remembered.
     key = (id(data), id(target))
     if key in state.unread:
-        raise ReadError(f"cannot read {_shown(data)} as {target}")
+        raise _refusal(data, target)
     members = cast("tuple[object, ...]", get_args(target))
     if isinstance(data, Mapping) and _has_tag_key(data):
         # The member a ``py/object`` tag names goes first, so member order
@@ -1685,13 +1720,15 @@ def _decode_union(
         # Below the root a tag decides (rule 3 of the contract in ``treekle``'s
         # package docstring): a value fitting no member reads by tags alone. A
         # union tried as another's member leaves that to the outer one, and a
-        # reference must fit a member. A ``py/object`` naming no class to build
+        # reference must fit a member, as must a value where a member is a
+        # Protocol or an abstract class. A ``py/object`` naming no class to build
         # would read as data, not by its tag.
         if (
             at
             and not state.choosing
             and not {"py/ref", "py/id"} & tagged.keys()
             and (path is None or _objects_named(state))
+            and not _expects_record(target)
         ):
             members = (*members, object)
     else:
@@ -2245,7 +2282,7 @@ class _Union(_Frame):
             return self.value
         if state.references == self.references:
             state.unread[self.key] = self.data
-        raise ReadError(f"cannot read {_shown(self.data)} as {self.target}")
+        raise _refusal(self.data, self.target)
 
     def _rollback(self, state: _Decoding) -> None:
         """Forget everything the member last tried numbered, placed, or found bad."""

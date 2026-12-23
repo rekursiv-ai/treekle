@@ -2767,11 +2767,25 @@ _PLOT = _Plot()
         serialize._python_to_plain([Color.RED]),
         serialize._python_to_plain([_NoArea()]),
         [1, {"py/ref": []}],
+        [{"side": 1.0}, "pkg.Plot"],
+        [{"py/object": "builtins.object"}],
     ],
-    ids=["fits", "lacks a member", "member raises", "reference lacks a member"],
+    ids=[
+        "fits",
+        "lacks a member",
+        "member raises",
+        "reference lacks a member",
+        "untagged data lacks a member",
+        "tagged record lacks a member",
+    ],
 )
-def test_a_protocol_target_judges_alike(tree: PlainTree) -> None:
-    _assert_reads_alike(tree, list[_Areal], allow_imports=True)
+@pytest.mark.parametrize(
+    "target",
+    [list[_Areal], list[_Areal | None], list[_Areal | int]],
+    ids=repr,
+)
+def test_a_protocol_target_judges_alike(tree: PlainTree, target: object) -> None:
+    _assert_reads_alike(tree, target, allow_imports=True)
 
 
 def test_a_protocol_naming_a_non_str_member_judges_alike(

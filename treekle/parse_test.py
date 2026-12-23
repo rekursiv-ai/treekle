@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path, PurePosixPath, PureWindowsPath
-from typing import Literal
+from typing import Literal, Protocol
 from uuid import UUID
 
 import datetime as dt
@@ -24,6 +25,19 @@ class Mode(Enum):
     SLOW = 2
 
 
+@dataclass(slots=True, kw_only=True)
+class Point:
+    x: int = 0
+
+
+class HasX(Protocol):
+    x: int
+
+
+class Unrelated:
+    pass
+
+
 class TestParse:
     @pytest.mark.parametrize("text", ["123", "1.5", "run_a", "true", "null"])
     def test_a_str_target_keeps_the_text(self, text: str) -> None:
@@ -32,6 +46,65 @@ class TestParse:
     def test_a_quoted_json_string_reads_as_its_text(self) -> None:
         assert parse('"a b"', str) == "a b"
         assert parse('"null"', str) == "null"
+
+    def test_a_tag_imports_the_class_it_names_only_where_allowed(self) -> None:
+        text = f'{{"py/object": "{__name__}.Point", "x": 3}}'
+        assert parse(text, object, allow_imports=True) == Point(x=3)
+        assert parse(text, object) == {"py/object": f"{__name__}.Point", "x": 3}
+
+    @pytest.mark.parametrize("target", [HasX, HasX | None], ids=repr)
+    def test_a_bare_class_path_reads_as_that_class_with_its_defaults(
+        self,
+        target: object,
+    ) -> None:
+        assert parse(f"{__name__}.Point", target, allow_imports=True) == Point()
+
+    @pytest.mark.parametrize(
+        ("text", "allow_imports"),
+        [
+            (f"{__name__}.Point", False),
+            (f"{__name__}.Unrelated", True),
+            (f"{__name__}.Missing", True),
+            ("", True),
+        ],
+        ids=repr,
+    )
+    def test_a_bare_word_naming_no_class_that_fits_is_refused(
+        self,
+        text: str,
+        allow_imports: bool,
+    ) -> None:
+        with pytest.raises(ReadError, match="expected a py/object record"):
+            parse(text, HasX, allow_imports=allow_imports)
+
+    @pytest.mark.parametrize("allow_imports", [False, True], ids=repr)
+    @pytest.mark.parametrize(
+        ("text", "target", "match"),
+        [
+            ("abc", int, r"^cannot read 'abc' as int$"),
+            ("abc", dict[str, str], r"^cannot read 'abc' as dict\[str, str\]$"),
+            (f"{__name__}.Point", dict[str, str], r"as dict\[str, str\]$"),
+        ],
+        ids=repr,
+    )
+    def test_a_failed_class_reading_keeps_the_first_reading_error(
+        self,
+        text: str,
+        target: object,
+        match: str,
+        allow_imports: bool,
+    ) -> None:
+        with pytest.raises(ReadError, match=match):
+            parse(text, target, allow_imports=allow_imports)
+
+    @pytest.mark.parametrize("target", [str, object, str | None], ids=repr)
+    def test_a_bare_class_path_stays_text_where_text_reads(
+        self,
+        target: object,
+    ) -> None:
+        assert parse(f"{__name__}.Point", target, allow_imports=True) == (
+            f"{__name__}.Point"
+        )
 
     def test_quoted_text_reads_as_the_text_it_quotes(self) -> None:
         assert parse('"7"', int) == 7

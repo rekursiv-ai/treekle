@@ -214,9 +214,10 @@ same way. Older `py/id` back-references still read.
 
 `from_plain(data, T)` reads `data` as `T`: a JSON array as a `tuple[int, int]`,
 `"red"` as `Color.RED`, a dict as a dataclass. Where the data carries a tag, the
-tag decides, so a field typed `object` or a Protocol reads back as whatever
-class the payload names. Only the root's tag must fit `T`. Importing a class
-by name is gated behind `allow_imports=True`.
+tag decides, so a field typed `object` reads back as whatever class the payload
+names. A tag must fit `T` at the root, and below it where `T` is a Protocol or
+an abstract class, or a union with one as a member. Importing a class by name
+is gated behind `allow_imports=True`.
 
 ### A parent's type implies its children's
 
