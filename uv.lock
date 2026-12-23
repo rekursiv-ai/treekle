@@ -270,7 +270,7 @@ wheels = [
 
 [[package]]
 name = "codedoctor"
-version = "0.1.20.dev3+g30de3dea9"
+version = "0.1.20"
 source = { git = "https://github.com/rekursiv-ai/codedoctor?branch=main#30de3dea96a95571352ad7f7525c8569e6ae786d" }
 dependencies = [
     { name = "pyyaml" },
@@ -2003,7 +2003,7 @@ wheels = [
 
 [[package]]
 name = "rekursiv-ai-typings"
-version = "0.1.33.dev5+g07237ad26"
+version = "0.1.33"
 source = { git = "https://github.com/rekursiv-ai/typings?branch=main#07237ad269c25b977ed23ff29c5c6e25a6c0fda9" }
 
 [[package]]
