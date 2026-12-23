@@ -2541,7 +2541,7 @@ wheels = [
 
 [[package]]
 name = "treekle"
-version = "0.4.16"
+version = "0.4.17"
 source = { editable = "." }
 default-groups = ["default-cuda", "dev"]
 
